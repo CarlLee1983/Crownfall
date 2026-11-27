@@ -11,6 +11,7 @@ import { createCombatHud } from './render/combat-hud';
 import { createEnemyLayer } from './render/enemies';
 import { startLoop } from './render/loop';
 import { createShotLayer } from './render/shots';
+import { createStylePrototype } from './render/style-prototype';
 import { createTerrain } from './render/terrain';
 import { createWaveHud } from './render/wave-hud';
 import './render/hud.css';
@@ -36,14 +37,17 @@ const cameraPosition = new Vector3();
 const scene = new Scene();
 const sun = new DirectionalLight(0xffffff, 1.6);
 sun.position.set(-6, 14, 4);
-scene.add(
-  new HemisphereLight(0xcfe3ff, 0x40382a, 1.2),
-  sun,
+const hemi = new HemisphereLight(0xcfe3ff, 0x40382a, 1.2);
+scene.add(hemi, sun, terrain.group, enemies.group, builds.group, shots.group, combat.group);
+
+const renderFrame = createStylePrototype(
+  renderer,
+  scene,
+  camera,
+  level,
   terrain.group,
   enemies.group,
-  builds.group,
-  shots.group,
-  combat.group,
+  [hemi, sun],
 );
 
 const onResize = (): void => {
@@ -96,7 +100,7 @@ const loop = startLoop({
     waveHud.update(current, time.wallMs);
     shots.update(time.gameMs);
     combatHud.update(feedback);
-    renderer.render(scene, camera);
+    renderFrame();
     if (shaking) {
       camera.position.copy(cameraPosition);
       camera.updateMatrixWorld();
