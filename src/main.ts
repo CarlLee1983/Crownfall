@@ -10,6 +10,7 @@ import { createCombatFeedback } from './render/combat-feedback';
 import { createCombatHud } from './render/combat-hud';
 import { createEnemyLayer } from './render/enemies';
 import { startLoop } from './render/loop';
+import { createModelPrototype } from './render/model-prototype';
 import { createShotLayer } from './render/shots';
 import { createStylePrototype } from './render/style-prototype';
 import { createTerrain } from './render/terrain';
@@ -49,6 +50,8 @@ const renderFrame = createStylePrototype(
   enemies.group,
   [hemi, sun],
 );
+
+const modelFrame = createModelPrototype(scene, enemies.group);
 
 const onResize = (): void => {
   renderer.setPixelRatio(window.devicePixelRatio);
@@ -100,6 +103,7 @@ const loop = startLoop({
     waveHud.update(current, time.wallMs);
     shots.update(time.gameMs);
     combatHud.update(feedback);
+    modelFrame();
     renderFrame();
     if (shaking) {
       camera.position.copy(cameraPosition);
