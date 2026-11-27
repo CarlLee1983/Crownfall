@@ -4,6 +4,7 @@ import {
   type AnimationClip,
   AnimationMixer,
   BoxGeometry,
+  CanvasTexture,
   Clock,
   type Material,
   Mesh,
@@ -36,6 +37,45 @@ function hide(material: Material): void {
   material.depthWrite = false;
 }
 
+const TOWER_SATURATION = 0.45;
+const TOWER_LIFT = 0.4;
+
+/** 把共用色表整張降飽和，讓塔配合冷暗色調；再以弱自發光把塔身從地面拉開。 */
+function gradeTower(root: Object3D): void {
+  root.traverse((object) => {
+    const material = (object as Mesh).material;
+    if (!(material instanceof MeshStandardMaterial) || !material.map) return;
+    const image = material.map.image as HTMLImageElement;
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    const data = pixels.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const [r = 0, g = 0, b = 0] = data.subarray(i, i + 3);
+      const gray = r * 0.3 + g * 0.59 + b * 0.11;
+      data.set(
+        [r, g, b].map((value) => gray + (value - gray) * TOWER_SATURATION),
+        i,
+      );
+    }
+    context.putImageData(pixels, 0, 0);
+    const graded = new CanvasTexture(canvas);
+    graded.flipY = material.map.flipY;
+    graded.colorSpace = material.map.colorSpace;
+    graded.magFilter = NearestFilter;
+    graded.minFilter = NearestFilter;
+    material.map = graded;
+    material.emissive.set(0xffffff);
+    material.emissiveMap = graded;
+    material.emissiveIntensity = TOWER_LIFT;
+    material.needsUpdate = true;
+  });
+}
+
 function pixelTextures(root: Object3D, glow: number): void {
   root.traverse((object) => {
     const material = (object as Mesh).material;
@@ -63,11 +103,11 @@ export function createModelPrototype(scene: Object3D, enemyGroup: Object3D): () 
     loader.loadAsync(`${base}building_tower_A_blue.gltf`),
     loader.loadAsync(`${base}Skeleton_Minion.glb`),
   ]).then(([tower, skeleton]) => {
-    pixelTextures(tower.scene, 0);
+    gradeTower(tower.scene);
     // 不同材質的 skeleton 需要各自的 clone，發光材質共用即可。
     pixelTextures(skeleton.scene, SKELETON_GLOW);
     const walk = skeleton.animations.find((clip) => clip.name === 'Walking_A');
-    if (!walk) throw new Error('找不到 Walking_D_Skeletons');
+    if (!walk) throw new Error('找不到 Walking_A');
     loaded = { tower: tower.scene, skeleton: skeleton.scene, walk };
   });
 
