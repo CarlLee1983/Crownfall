@@ -47,9 +47,9 @@
       <canvas id="board"></canvas>
       <div class="controls" id="towerPicker"></div>
       <div class="controls">
-        <button class="primary" id="btnWave">開始下一波</button>
-        <button id="btnSpeed">速度 ×1</button>
-        <button id="btnReset">重來這張佈局</button>
+        <button type="button" class="primary" id="btnWave">開始下一波</button>
+        <button type="button" id="btnSpeed">速度 ×1</button>
+        <button type="button" id="btnReset">重來這張佈局</button>
       </div>
       <div class="hint">左鍵放塔・右鍵賣塔（還沒開波全額退，之後退 70%）・數字鍵 1/2/3 選塔。黃色虛線是敵人目前的路線；滑過任何格子看「放這裡會怎樣」。</div>
       <div class="legend">
@@ -63,7 +63,7 @@
     </div>
 
     <div class="side">
-      <div class="card"><h2 id="vTitle"></h2><div id="vDesc"></div></div>
+      <div class="card"><h2 id="vTitle">關卡佈局</h2><div id="vDesc"></div></div>
       <div class="card"><h2>滑鼠所在格</h2><div class="probe" id="probe">把滑鼠移到地圖上。</div></div>
       <div class="card"><dl id="state"></dl><div class="msg" id="msg"></div></div>
       <div class="card"><h2>這張佈局的靜態量測（沒有塔時）</h2><dl id="metrics"></dl></div>
@@ -72,9 +72,9 @@
 </main>
 
 <div class="switcher">
-  <button id="prevV" aria-label="上一個">←</button>
+  <button type="button" id="prevV" aria-label="上一個">←</button>
   <span id="vLabel"></span>
-  <button id="nextV" aria-label="下一個">→</button>
+  <button type="button" id="nextV" aria-label="下一個">→</button>
 </div>
 
 <script id="sim">
@@ -420,7 +420,10 @@ class Sim {
       if (e.hp <= 0) { this.gold += ENEMIES[e.type].bounty; this.killed++; return false; }
       return true;
     });
-    this.shots = this.shots.filter((s) => (s.ttl -= dt) > 0);
+    this.shots = this.shots.filter((s) => {
+      s.ttl -= dt;
+      return s.ttl > 0;
+    });
     if (this.lives <= 0) { this.lives = 0; this.over = 'lost'; return; }
     if (this.waveActive && !this.queue.length && !this.enemies.length) {
       this.waveActive = false; this.gold += CLEAR_BONUS;
@@ -610,7 +613,7 @@ function draw() {
         r.route.forEach((c, k) => { const px = cx(c) * CELL, py = cy(c) * CELL; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
         ctx.stroke(); ctx.setLineDash([]);
       }
-      ctx.fillStyle = TOWERS[type].color + '22'; ctx.strokeStyle = TOWERS[type].color; ctx.lineWidth = 1.5;
+      ctx.fillStyle = `${TOWERS[type].color}22`; ctx.strokeStyle = TOWERS[type].color; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(cx(hover) * CELL, cy(hover) * CELL, rangeAgainst(type, lvl, 0) * CELL, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
   }
@@ -619,10 +622,16 @@ function draw() {
 function buildPicker() {
   const el = document.getElementById('towerPicker');
   el.innerHTML = Object.entries(TOWERS).map(([k, t]) => `<button data-t="${k}">${t.key}・${t.name} ${t.cost} 金</button>`).join('');
-  el.querySelectorAll('button').forEach((b) => b.onclick = () => { towerType = b.dataset.t; syncPicker(); });
+  el.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { towerType = b.dataset.t; syncPicker(); };
+  });
   syncPicker();
 }
-function syncPicker() { document.querySelectorAll('#towerPicker button').forEach((b) => b.classList.toggle('on', b.dataset.t === towerType)); }
+function syncPicker() {
+  document.querySelectorAll('#towerPicker button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.t === towerType);
+  });
+}
 
 function cellAt(ev) {
   const r = canvas.getBoundingClientRect();

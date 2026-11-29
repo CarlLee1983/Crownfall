@@ -19,7 +19,6 @@
   canvas { display:block; border-radius:4px; }
   .stage { position:relative; flex:none; width:800px; height:560px; }
   button { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer; }
-  button:hover:not(:disabled) { border-color:var(--accent); }
   button:disabled { opacity:.4; cursor:not-allowed; }
   button.on { background:var(--accent); color:#1a1a1a; border-color:var(--accent); }
   .dim { color:var(--dim); }
@@ -48,7 +47,7 @@
   .va .card { display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:6px; text-align:left; }
   .va .card .sw { width:14px; height:14px; border-radius:3px; display:inline-block; margin-right:8px; vertical-align:-2px; }
   .va .sel { background:var(--panel2); border-radius:6px; padding:10px; }
-  .va .sel .btns { display:flex; gap:6px; margin-top:8px; } .va .sel .btns button { flex:1; }
+  .va .sel .btns { display:flex; gap:6px; margin-top:8px; }
   .va .log { min-height:22px; color:var(--bad); }
   .va .log.good { color:var(--good); }
   .va .ctrl { margin-top:auto; display:flex; flex-direction:column; gap:8px; }
@@ -62,7 +61,7 @@
   .vb .top .k { color:var(--dim); margin-right:4px; }
   .vb .top b { font-size:17px; }
   .vb .top .next { flex:1; font-size:13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  .vb .top .speed { display:flex; gap:2px; } .vb .top .speed button { padding:3px 8px; }
+  .vb .top .speed { display:flex; gap:2px; }
   .vb .bottom { border-radius:0 0 8px 8px; justify-content:center; padding:10px; }
   .vb .slot { width:118px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 6px; position:relative; }
   .vb .slot .sw { width:22px; height:22px; border-radius:4px; }
@@ -78,7 +77,7 @@
   .vc .corner { position:absolute; background:rgba(20,22,26,.82); border-radius:8px; padding:6px 12px; z-index:5; display:flex; gap:14px; align-items:center; }
   .vc .bl { left:8px; bottom:8px; } .vc .br { right:8px; bottom:8px; }
   .vc .corner b { font-size:18px; }
-  .vc .corner .speed { display:flex; gap:2px; } .vc .corner .speed button { padding:2px 8px; }
+  .vc .corner .speed { display:flex; gap:2px; }
   .vc .flag { position:absolute; left:4px; top:76px; transform:translateY(-100%); z-index:6; background:rgba(20,22,26,.9); border:1px solid var(--accent); border-radius:8px; padding:6px 8px; font-size:12px; max-width:250px; }
   .vc .flag::after { content:""; position:absolute; left:12px; bottom:-7px; border:7px solid transparent; border-bottom:0; border-top-color:var(--accent); }
   .vc .flag button { width:100%; margin-top:5px; font-weight:600; background:#3b5f2d; border-color:#5c8a48; }
@@ -88,6 +87,11 @@
   .vc .radial .opt .sw { display:block; width:14px; height:14px; border-radius:3px; margin:0 auto 2px; }
   .vc .radial .mid { position:absolute; transform:translate(-50%,-50%); width:28px; height:28px; padding:0; border-radius:50%; }
   .vc .radial .info { position:absolute; transform:translate(-50%,0); white-space:nowrap; background:rgba(20,22,26,.9); border-radius:6px; padding:3px 8px; font-size:12px; }
+
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  .va .sel .btns button { flex:1; }
+  .vb .top .speed button { padding:3px 8px; }
+  .vc .corner .speed button { padding:2px 8px; }
 
   /* ---- 原型切換列（不屬於被評估的設計） ---- */
   #devbar { position:fixed; left:50%; bottom:10px; transform:translateX(-50%); background:#f4f4f4; color:#111; border-radius:999px; padding:6px 14px; display:flex; gap:8px; align-items:center; box-shadow:0 4px 18px rgba(0,0,0,.6); z-index:100; font-size:13px; white-space:nowrap; }
@@ -170,12 +174,14 @@ const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 function parseLayout(rows) {
   const cells = [];
   let spawn = -1, goal = -1;
-  rows.forEach((row, y) => [...row].forEach((ch, x) => {
-    const c = LEGEND[ch], i = y * W + x;
-    if (c.spawn) spawn = i;
-    if (c.goal) goal = i;
-    cells.push({ ...c });
-  }));
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      const c = LEGEND[ch], i = y * W + x;
+      if (c.spawn) spawn = i;
+      if (c.goal) goal = i;
+      cells.push({ ...c });
+    });
+  });
   return { cells, spawn, goal };
 }
 function neighbors(i) {
@@ -338,7 +344,10 @@ class Sim {
       this.gold += ENEMIES[e.type].bounty; e.wave.live--;
       return false;
     });
-    this.shots = this.shots.filter((s) => (s.ttl -= dt) > 0);
+    this.shots = this.shots.filter((s) => {
+      s.ttl -= dt;
+      return s.ttl > 0;
+    });
     if (this.lives <= 0) { this.lives = 0; this.lose('lives'); return; }
     let won = false;
     this.active = this.active.filter((w) => {
@@ -713,7 +722,13 @@ function draw() {
 function drawRoute(route, color, dash) {
   if (route.length < 2) return;
   ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash);
-  ctx.beginPath(); route.forEach((c, k) => (k ? ctx.lineTo(cx(c) * CELL, cy(c) * CELL) : ctx.moveTo(cx(c) * CELL, cy(c) * CELL))); ctx.stroke();
+  ctx.beginPath();
+  route.forEach((c, k) => {
+    const x = cx(c) * CELL, y = cy(c) * CELL;
+    if (k) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+  });
+  ctx.stroke();
   ctx.setLineDash([]);
 }
 function drawRange(idx, r, color) {

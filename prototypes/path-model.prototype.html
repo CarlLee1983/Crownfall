@@ -47,9 +47,9 @@
     <div class="card">
       <canvas id="board"></canvas>
       <div class="controls">
-        <button class="primary" id="btnWave">開始下一波</button>
-        <button id="btnSpeed">速度 ×1</button>
-        <button id="btnReset">重新開始本模式</button>
+        <button type="button" class="primary" id="btnWave">開始下一波</button>
+        <button type="button" id="btnSpeed">速度 ×1</button>
+        <button type="button" id="btnReset">重新開始本模式</button>
       </div>
       <div class="hint">左鍵放塔（10 金）・右鍵賣塔（退 5 金）・滑過塔可看射程。黃色虛線是敵人目前的路線。</div>
     </div>
@@ -246,7 +246,7 @@ class Sim {
     this.enemies = this.enemies.filter(e => e.hp > 0);
     this.shots = this.shots.map(s => ({ ...s, ttl:s.ttl-dt })).filter(s => s.ttl > 0);
 
-    if (this.lives <= 0) { this.lives = 0; this.outcome = 'lose'; events.push('第 ' + this.wave + ' 波失守，遊戲結束。'); }
+    if (this.lives <= 0) { this.lives = 0; this.outcome = 'lose'; events.push(`第 ${this.wave} 波失守，遊戲結束。`); }
     else if (this.waveActive && this.toSpawn === 0 && this.enemies.length === 0) {
       this.waveActive = false; const bonus = 5 + this.wave; this.gold += bonus;
       if (this.wave >= WAVES) { this.outcome = 'win'; events.push(`守住全部 ${WAVES} 波，勝利！`); }
@@ -287,7 +287,9 @@ const MODE_INFO = {
     desc: '<b>混合</b>：敵人只能在三格寬的車道（淺色）裡走，車道外放塔只負責輸出，車道內放塔就成了路障，可以在車道裡迂迴、但繞不出整體路線。路線能拉長的幅度有上限。',
     scenarios: [
       { label: '① 免費在第一段車道上放交錯路障', run: s => {
-          [[2,4],[2,5],[4,6],[4,5]].forEach(([x,y]) => s.place(x,y,{free:true}));
+          [[2,4],[2,5],[4,6],[4,5]].forEach(([x,y]) => {
+            s.place(x,y,{free:true});
+          });
           return [{ ok:true, reason:`路障完成，路線變成 ${s.routeLength()} 格。` }];
         } },
       { label: '② 在車道外放兩座輸出塔', run: s => [s.place(3,3), s.place(3,7)] },
@@ -343,7 +345,7 @@ function renderState() {
   document.getElementById('state').innerHTML = Object.entries(st).map(([k,v]) =>
     `<dt>${k}</dt><dd class="${prevState[k] !== undefined && prevState[k] !== v ? 'changed' : ''}">${v}</dd>`).join('');
   prevState = st;
-  const m = document.getElementById('msg'); m.textContent = message.text; m.className = 'msg' + (message.bad ? ' bad' : '');
+  const m = document.getElementById('msg'); m.textContent = message.text; m.className = message.bad ? 'msg bad' : 'msg';
   document.getElementById('btnWave').disabled = sim.waveActive || !!sim.outcome;
 }
 
@@ -359,7 +361,11 @@ function draw() {
 
   const route = sim.route();
   ctx.setLineDash([6,5]); ctx.strokeStyle = '#d9a400'; ctx.lineWidth = 2; ctx.beginPath();
-  route.forEach(([x,y],k) => k ? ctx.lineTo(x*CELL+CELL/2, y*CELL+CELL/2) : ctx.moveTo(x*CELL+CELL/2, y*CELL+CELL/2));
+  route.forEach(([x,y],k) => {
+    const px = x*CELL+CELL/2, py = y*CELL+CELL/2;
+    if (k) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  });
   ctx.stroke(); ctx.setLineDash([]);
 
   for (const [i] of sim.towers) {
